@@ -1,18 +1,20 @@
-use cpex_sdk::{
-    CmfHook, ContentPart, Extensions, HookHandler, Message, MessagePayload, Plugin, PluginMode,
-    Role,
+use cpex::cpex_core::{
+    cmf::{CmfHook, ContentPart, Message, MessagePayload, Role},
+    hooks::{Extensions, HookHandler},
+    plugin::{Plugin, PluginMode},
 };
 use cpex_text_prefixer::TextPrefixerPlugin;
+use futures::executor::block_on;
 
-fn assert_sdk_cmf_plugin<T>()
+fn assert_cpex_cmf_plugin<T>()
 where
     T: Plugin + HookHandler<CmfHook>,
 {
 }
 
 #[test]
-fn plugin_implements_sdk_plugin_and_cmf_hook_contract() {
-    assert_sdk_cmf_plugin::<TextPrefixerPlugin>();
+fn plugin_implements_cpex_plugin_and_cmf_hook_contract() {
+    assert_cpex_cmf_plugin::<TextPrefixerPlugin>();
 
     let config = TextPrefixerPlugin::default_config("text-prefixer");
     let plugin = TextPrefixerPlugin::new(config.clone());
@@ -30,9 +32,9 @@ fn prefixes_text_content_parts() {
     let payload = MessagePayload {
         message: Message::text(Role::User, "hello"),
     };
-    let mut context = cpex_sdk::PluginContext::default();
+    let mut context = cpex::cpex_core::context::PluginContext::default();
 
-    let result = plugin.handle(&payload, &Extensions::default(), &mut context);
+    let result = block_on(plugin.handle(&payload, &Extensions::default(), &mut context));
 
     assert!(result.continue_processing);
     let modified = result.modified_payload.expect("payload should be modified");
@@ -53,9 +55,9 @@ fn leaves_non_text_parts_unchanged() {
             channel: None,
         },
     };
-    let mut context = cpex_sdk::PluginContext::default();
+    let mut context = cpex::cpex_core::context::PluginContext::default();
 
-    let result = plugin.handle(&payload, &Extensions::default(), &mut context);
+    let result = block_on(plugin.handle(&payload, &Extensions::default(), &mut context));
     let modified = result.modified_payload.expect("payload should be modified");
 
     assert!(matches!(

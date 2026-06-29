@@ -1,6 +1,8 @@
-use cpex_sdk::{
-    CmfHook, ContentPart, Extensions, HookHandler, MessagePayload, Plugin, PluginConfig,
-    PluginContext, PluginMode, PluginResult,
+use cpex::cpex_core::{
+    cmf::{CmfHook, ContentPart, MessagePayload},
+    context::PluginContext,
+    hooks::{Extensions, HookHandler, PluginResult},
+    plugin::{Plugin, PluginConfig, PluginMode},
 };
 
 pub struct ToolNamespacePlugin {
@@ -44,7 +46,7 @@ impl Plugin for ToolNamespacePlugin {
 }
 
 impl HookHandler<CmfHook> for ToolNamespacePlugin {
-    fn handle(
+    async fn handle(
         &self,
         payload: &MessagePayload,
         _extensions: &Extensions,

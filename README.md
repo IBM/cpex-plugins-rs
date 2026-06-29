@@ -4,11 +4,11 @@ Rust CPEX plugins.
 
 ## Crates
 
-- `cpex-payload-marker`: SDK-compliant CMF transform plugin. It handles `CmfHook`
+- `cpex-payload-marker`: CPEX 0.2 CMF transform plugin. It handles `CmfHook`
   with `MessagePayload` and appends a marker text content part.
-- `cpex-text-prefixer`: SDK-compliant CMF transform plugin. It prefixes text
+- `cpex-text-prefixer`: CPEX 0.2 CMF transform plugin. It prefixes text
   content parts with `[cpex]`.
-- `cpex-tool-namespace`: SDK-compliant CMF transform plugin. It fills missing
+- `cpex-tool-namespace`: CPEX 0.2 CMF transform plugin. It fills missing
   tool-call namespaces with `cpex` while preserving existing namespaces.
 
 ## Development
