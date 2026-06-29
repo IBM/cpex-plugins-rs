@@ -2,8 +2,11 @@
 name = "cpex-text-prefixer"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
-cpex-sdk = { git = "https://github.com/contextforge-org/contextforge-plugins-framework", rev = "5ae3f120eb9af227b4eac1804156cd463bcd4eee" }
+cpex.workspace = true
 
+[dev-dependencies]
+futures.workspace = true

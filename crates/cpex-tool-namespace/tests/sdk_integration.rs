@@ -1,18 +1,20 @@
-use cpex_sdk::{
-    CmfHook, ContentPart, Extensions, HookHandler, Message, MessagePayload, Plugin, PluginMode,
-    Role, ToolCall,
+use cpex::cpex_core::{
+    cmf::{CmfHook, ContentPart, Message, MessagePayload, Role, ToolCall},
+    hooks::{Extensions, HookHandler},
+    plugin::{Plugin, PluginMode},
 };
 use cpex_tool_namespace::ToolNamespacePlugin;
+use futures::executor::block_on;
 
-fn assert_sdk_cmf_plugin<T>()
+fn assert_cpex_cmf_plugin<T>()
 where
     T: Plugin + HookHandler<CmfHook>,
 {
 }
 
 #[test]
-fn plugin_implements_sdk_plugin_and_cmf_hook_contract() {
-    assert_sdk_cmf_plugin::<ToolNamespacePlugin>();
+fn plugin_implements_cpex_plugin_and_cmf_hook_contract() {
+    assert_cpex_cmf_plugin::<ToolNamespacePlugin>();
 
     let config = ToolNamespacePlugin::default_config("tool-namespace");
     let plugin = ToolNamespacePlugin::new(config.clone());
@@ -42,9 +44,9 @@ fn fills_missing_tool_call_namespace() {
             channel: None,
         },
     };
-    let mut context = cpex_sdk::PluginContext::default();
+    let mut context = cpex::cpex_core::context::PluginContext::default();
 
-    let result = plugin.handle(&payload, &Extensions::default(), &mut context);
+    let result = block_on(plugin.handle(&payload, &Extensions::default(), &mut context));
 
     assert!(result.continue_processing);
     let modified = result.modified_payload.expect("payload should be modified");
@@ -71,9 +73,9 @@ fn preserves_existing_tool_call_namespace() {
             channel: None,
         },
     };
-    let mut context = cpex_sdk::PluginContext::default();
+    let mut context = cpex::cpex_core::context::PluginContext::default();
 
-    let result = plugin.handle(&payload, &Extensions::default(), &mut context);
+    let result = block_on(plugin.handle(&payload, &Extensions::default(), &mut context));
     let modified = result.modified_payload.expect("payload should be modified");
 
     assert_eq!(
