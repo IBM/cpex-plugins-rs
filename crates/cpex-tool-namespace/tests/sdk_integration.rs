@@ -1,7 +1,8 @@
-use cpex::cpex_core::{
-    cmf::{CmfHook, ContentPart, Message, MessagePayload, Role, ToolCall},
-    hooks::{Extensions, HookHandler},
-    plugin::{Plugin, PluginMode},
+use cpex::praxis_policy::prelude::{
+    CmfHook,
+    ContentPart::{self},
+    Extensions, HookHandler, Message, MessagePayload, Plugin, PluginContext, PluginMode, Role,
+    ToolCall,
 };
 use cpex_tool_namespace::ToolNamespacePlugin;
 use futures::executor::block_on;
@@ -44,7 +45,7 @@ fn fills_missing_tool_call_namespace() {
             channel: None,
         },
     };
-    let mut context = cpex::cpex_core::context::PluginContext::default();
+    let mut context = PluginContext::default();
 
     let result = block_on(plugin.handle(&payload, &Extensions::default(), &mut context));
 
@@ -73,7 +74,7 @@ fn preserves_existing_tool_call_namespace() {
             channel: None,
         },
     };
-    let mut context = cpex::cpex_core::context::PluginContext::default();
+    let mut context = PluginContext::default();
 
     let result = block_on(plugin.handle(&payload, &Extensions::default(), &mut context));
     let modified = result.modified_payload.expect("payload should be modified");

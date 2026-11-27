@@ -1,7 +1,6 @@
-use cpex::cpex_core::{
-    cmf::{CmfHook, ContentPart, Message, MessagePayload, Role},
-    hooks::{Extensions, HookHandler},
-    plugin::{Plugin, PluginMode},
+use cpex::praxis_policy::prelude::{
+    CmfHook, ContentPart, Extensions, HookHandler, Message, MessagePayload, Plugin, PluginContext,
+    PluginMode, Role,
 };
 use cpex_payload_marker::PayloadMarkerPlugin;
 use futures::executor::block_on;
@@ -32,7 +31,7 @@ fn plugin_marks_cmf_message_payload_through_cpex_hook() {
     let payload = MessagePayload {
         message: Message::text(Role::User, "hello"),
     };
-    let mut context = cpex::cpex_core::context::PluginContext::default();
+    let mut context = PluginContext::default();
 
     let result = block_on(plugin.handle(&payload, &Extensions::default(), &mut context));
 
@@ -57,7 +56,7 @@ fn plugin_preserves_existing_message_parts() {
             channel: None,
         },
     };
-    let mut context = cpex::cpex_core::context::PluginContext::default();
+    let mut context = PluginContext::default();
 
     let result = block_on(plugin.handle(&payload, &Extensions::default(), &mut context));
     let modified = result.modified_payload.expect("payload should be modified");

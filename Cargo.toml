@@ -13,5 +13,5 @@ rust-version = "1.96"
 license = "Apache-2.0"
 
 [workspace.dependencies]
-cpex = "0.2.0"
+cpex = "0.3.1"
 futures = "0.3"

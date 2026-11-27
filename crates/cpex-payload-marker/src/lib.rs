@@ -1,8 +1,6 @@
-use cpex::cpex_core::{
-    cmf::{CmfHook, ContentPart, MessagePayload},
-    context::PluginContext,
-    hooks::{Extensions, HookHandler, PluginResult},
-    plugin::{Plugin, PluginConfig, PluginMode},
+use cpex::praxis_policy::prelude::{
+    CmfHook, ContentPart, Extensions, HookHandler, MessagePayload, Plugin, PluginConfig,
+    PluginContext, PluginMode, PluginResult,
 };
 
 pub struct PayloadMarkerPlugin {
