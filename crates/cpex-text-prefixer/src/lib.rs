@@ -1,6 +1,11 @@
-use cpex::praxis_policy::prelude::{
-    CmfHook, ContentPart, Extensions, HookHandler, MessagePayload, Plugin, PluginConfig,
-    PluginContext, PluginMode, PluginResult,
+use std::sync::Arc;
+
+use cpex::{
+    PluginFactory, PluginInstance,
+    praxis_policy::prelude::{
+        AnyHookHandler, CmfHook, ContentPart, Extensions, HookHandler, MessagePayload, Plugin,
+        PluginConfig, PluginContext, PluginError, PluginMode, PluginResult, TypedHandlerAdapter,
+    },
 };
 pub struct TextPrefixerPlugin {
     config: PluginConfig,
@@ -58,4 +63,33 @@ impl HookHandler<CmfHook> for TextPrefixerPlugin {
 
         PluginResult::modify_payload(modified)
     }
+}
+
+pub const KIND: &str = "contextforge/text-prefixer";
+
+pub struct TextPrefixerFactory;
+
+impl PluginFactory for TextPrefixerFactory {
+    fn create(&self, config: &PluginConfig) -> Result<PluginInstance, Box<PluginError>> {
+        let core = Arc::new(TextPrefixerPlugin::new(config.clone()));
+        let handlers = config
+            .hooks
+            .iter()
+            .filter_map(|hook| handler_for_hook(hook, Arc::clone(&core)))
+            .collect();
+
+        Ok(PluginInstance {
+            plugin: core,
+            handlers,
+        })
+    }
+}
+
+fn handler_for_hook(
+    hook: &str,
+    core: Arc<TextPrefixerPlugin>,
+) -> Option<(&'static str, Arc<dyn AnyHookHandler>)> {
+    let hook_name: &'static str = Box::leak(hook.to_owned().into_boxed_str());
+    let adapter: Arc<dyn AnyHookHandler> = Arc::new(TypedHandlerAdapter::<CmfHook, _>::new(core));
+    Some((hook_name, adapter))
 }

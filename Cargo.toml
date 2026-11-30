@@ -4,6 +4,7 @@ members = [
     "crates/cpex-payload-marker",
     "crates/cpex-text-prefixer",
     "crates/cpex-tool-namespace",
+    "crates/cpex-secret-detection",
 ]
 
 [workspace.package]
