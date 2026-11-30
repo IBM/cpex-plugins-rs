@@ -35,7 +35,11 @@ pub fn scan_json_value(value: &Value, config: &SecretsDetectionConfig) -> ScanRe
 
 pub fn scan_direct_text(text: &str, config: &SecretsDetectionConfig) -> ScanReport {
     let (findings, redacted) = detect_and_redact(text, config);
-    ScanReport { count: findings.len(), redacted: Value::String(redacted), findings }
+    ScanReport {
+        count: findings.len(),
+        redacted: Value::String(redacted),
+        findings,
+    }
 }
 
 pub fn detect_and_redact(text: &str, config: &SecretsDetectionConfig) -> (Vec<Finding>, String) {
@@ -117,7 +121,10 @@ pub fn detect_and_redact(text: &str, config: &SecretsDetectionConfig) -> (Vec<Fi
             } else {
                 matched.text.to_owned()
             };
-            Finding { pii_type: matched.name.to_owned(), preview }
+            Finding {
+                pii_type: matched.name.to_owned(),
+                preview,
+            }
         })
         .collect::<Vec<_>>();
 
@@ -150,8 +157,12 @@ fn scan_json_value_inner(
                 return clean_report(value);
             }
             let (findings, redacted) = detect_and_redact(text, config);
-            ScanReport { count: findings.len(), redacted: Value::String(redacted), findings }
-        },
+            ScanReport {
+                count: findings.len(),
+                redacted: Value::String(redacted),
+                findings,
+            }
+        }
         Value::Array(items) => {
             if !config.should_traverse_field_path(path) {
                 return clean_report(value);
@@ -167,8 +178,12 @@ fn scan_json_value_inner(
                 findings.append(&mut child.findings);
             }
 
-            ScanReport { count: total, redacted: Value::Array(redacted_items), findings }
-        },
+            ScanReport {
+                count: total,
+                redacted: Value::Array(redacted_items),
+                findings,
+            }
+        }
         Value::Object(entries) => {
             if !config.should_traverse_field_path(path) {
                 return clean_report(value);
@@ -186,14 +201,22 @@ fn scan_json_value_inner(
                 findings.append(&mut child.findings);
             }
 
-            ScanReport { count: total, redacted: Value::Object(redacted_entries), findings }
-        },
+            ScanReport {
+                count: total,
+                redacted: Value::Object(redacted_entries),
+                findings,
+            }
+        }
         _ => clean_report(value),
     }
 }
 
 fn clean_report(value: &Value) -> ScanReport {
-    ScanReport { count: 0, redacted: value.clone(), findings: Vec::new() }
+    ScanReport {
+        count: 0,
+        redacted: value.clone(),
+        findings: Vec::new(),
+    }
 }
 
 fn pattern_specificity(name: &str) -> usize {
@@ -223,26 +246,62 @@ mod tests {
     #[test]
     fn detects_aws_secret_access_key() {
         let config = SecretsDetectionConfig::default();
-        let (findings, _) =
-            detect_and_redact("AWS_SECRET_ACCESS_KEY=FAKESecretAccessKeyForTestingEXAMPLE0000", &config);
-        assert!(findings.iter().any(|finding| finding.pii_type == "aws_secret_access_key"));
+        let (findings, _) = detect_and_redact(
+            "AWS_SECRET_ACCESS_KEY=FAKESecretAccessKeyForTestingEXAMPLE0000",
+            &config,
+        );
+        assert!(
+            findings
+                .iter()
+                .any(|finding| finding.pii_type == "aws_secret_access_key")
+        );
     }
 
     #[test]
     fn detects_aws_secret_access_key_assignment_formats() {
-        let config =
-            SecretsDetectionConfig { redact: true, redaction_text: "[REDACTED]".to_owned(), ..Default::default() };
+        let config = SecretsDetectionConfig {
+            redact: true,
+            redaction_text: "[REDACTED]".to_owned(),
+            ..Default::default()
+        };
 
         let cases = [
-            ("equals-unquoted", format!("AWS_SECRET_ACCESS_KEY={SECRET_FIXTURE}")),
-            ("equals-double-quoted", format!("aws_secret_access_key = \"{SECRET_FIXTURE}\"")),
-            ("equals-single-quoted", format!("aws_secret_access_key = '{SECRET_FIXTURE}'")),
-            ("yaml-unquoted", format!("aws_secret_access_key: {SECRET_FIXTURE}")),
-            ("yaml-double-quoted", format!("aws_secret_access_key: \"{SECRET_FIXTURE}\"")),
-            ("yaml-single-quoted", format!("aws_secret_access_key: '{SECRET_FIXTURE}'")),
-            ("json-spaced", format!(r#""aws_secret_access_key": "{SECRET_FIXTURE}""#)),
-            ("json-compact", format!(r#""aws_secret_access_key":"{SECRET_FIXTURE}""#)),
-            ("mixed-case", format!("AwsSecretAccessKey: \"{SECRET_FIXTURE}\"")),
+            (
+                "equals-unquoted",
+                format!("AWS_SECRET_ACCESS_KEY={SECRET_FIXTURE}"),
+            ),
+            (
+                "equals-double-quoted",
+                format!("aws_secret_access_key = \"{SECRET_FIXTURE}\""),
+            ),
+            (
+                "equals-single-quoted",
+                format!("aws_secret_access_key = '{SECRET_FIXTURE}'"),
+            ),
+            (
+                "yaml-unquoted",
+                format!("aws_secret_access_key: {SECRET_FIXTURE}"),
+            ),
+            (
+                "yaml-double-quoted",
+                format!("aws_secret_access_key: \"{SECRET_FIXTURE}\""),
+            ),
+            (
+                "yaml-single-quoted",
+                format!("aws_secret_access_key: '{SECRET_FIXTURE}'"),
+            ),
+            (
+                "json-spaced",
+                format!(r#""aws_secret_access_key": "{SECRET_FIXTURE}""#),
+            ),
+            (
+                "json-compact",
+                format!(r#""aws_secret_access_key":"{SECRET_FIXTURE}""#),
+            ),
+            (
+                "mixed-case",
+                format!("AwsSecretAccessKey: \"{SECRET_FIXTURE}\""),
+            ),
         ];
 
         for (name, text) in cases {
@@ -251,15 +310,22 @@ mod tests {
             assert_eq!(findings.len(), 1, "{name}: {findings:?}");
             assert_eq!(findings[0].pii_type, "aws_secret_access_key", "{name}");
             assert!(!redacted.contains(SECRET_FIXTURE), "{name}: {redacted}");
-            assert!(redacted.contains(&config.redaction_text), "{name}: {redacted}");
+            assert!(
+                redacted.contains(&config.redaction_text),
+                "{name}: {redacted}"
+            );
         }
     }
 
     #[test]
     fn redaction_works() {
-        let config =
-            SecretsDetectionConfig { redact: true, redaction_text: "[REDACTED]".to_owned(), ..Default::default() };
-        let (findings, redacted) = detect_and_redact("AWS_ACCESS_KEY_ID=AKIAFAKE12345EXAMPLE", &config);
+        let config = SecretsDetectionConfig {
+            redact: true,
+            redaction_text: "[REDACTED]".to_owned(),
+            ..Default::default()
+        };
+        let (findings, redacted) =
+            detect_and_redact("AWS_ACCESS_KEY_ID=AKIAFAKE12345EXAMPLE", &config);
         assert_eq!(findings.len(), 1);
         assert_eq!(redacted, "AWS_ACCESS_KEY_ID=[REDACTED]");
     }
@@ -267,7 +333,10 @@ mod tests {
     #[test]
     fn redacts_each_supported_secret_as_one_replacement_with_all_patterns_enabled() {
         let config = SecretsDetectionConfig {
-            enabled: crate::patterns::PATTERNS.keys().map(|&name| (name.to_owned(), true)).collect(),
+            enabled: crate::patterns::PATTERNS
+                .keys()
+                .map(|&name| (name.to_owned(), true))
+                .collect(),
             redact: true,
             redaction_text: "[TESTING-REDACTED]".to_owned(),
             ..Default::default()
@@ -277,18 +346,49 @@ mod tests {
 
         for (name, secret) in [
             ("aws_access_key_id", "AKIAFAKE12345EXAMPLE".to_owned()),
-            ("aws_secret_access_key", "AWS_SECRET_ACCESS_KEY=FAKESecretAccessKeyForTestingEXAMPLE0000".to_owned()),
-            ("google_api_key", "AIzaAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA".to_owned()),
-            ("github_token", ["gh", "p_", "abcdefghijkl", "mnopqrstuvwx", "yz0123456789"].concat()),
-            ("stripe_secret_key", "sk_test_abcdefghijklmnopqrstuvwxyz".to_owned()),
-            ("generic_api_key_assignment", "api_key=test12345678901234567890".to_owned()),
+            (
+                "aws_secret_access_key",
+                "AWS_SECRET_ACCESS_KEY=FAKESecretAccessKeyForTestingEXAMPLE0000".to_owned(),
+            ),
+            (
+                "google_api_key",
+                "AIzaAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA".to_owned(),
+            ),
+            (
+                "github_token",
+                ["gh", "p_", "abcdefghijkl", "mnopqrstuvwx", "yz0123456789"].concat(),
+            ),
+            (
+                "stripe_secret_key",
+                "sk_test_abcdefghijklmnopqrstuvwxyz".to_owned(),
+            ),
+            (
+                "generic_api_key_assignment",
+                "api_key=test12345678901234567890".to_owned(),
+            ),
             (
                 "slack_token",
-                [slack_prefix.as_str(), "123456789012", "123456789012", "abcdefghijkl", "mnopqrstuvwx"].join("-"),
+                [
+                    slack_prefix.as_str(),
+                    "123456789012",
+                    "123456789012",
+                    "abcdefghijkl",
+                    "mnopqrstuvwx",
+                ]
+                .join("-"),
             ),
-            ("private_key_block", "-----BEGIN RSA PRIVATE KEY-----".to_owned()),
-            ("jwt_like", "eyJaaaaaaaaaaa.eyJbbbbbbbbbbb.cccccccccccccc".to_owned()),
-            ("hex_secret_32", "0123456789abcdef0123456789abcdef".to_owned()),
+            (
+                "private_key_block",
+                "-----BEGIN RSA PRIVATE KEY-----".to_owned(),
+            ),
+            (
+                "jwt_like",
+                "eyJaaaaaaaaaaa.eyJbbbbbbbbbbb.cccccccccccccc".to_owned(),
+            ),
+            (
+                "hex_secret_32",
+                "0123456789abcdef0123456789abcdef".to_owned(),
+            ),
             ("base64_24", "QUJDREVGR0hJSktMTU5PUFFSU1RVVldY".to_owned()),
         ] {
             let (findings, redacted) = detect_and_redact(&secret, &config);
@@ -301,7 +401,10 @@ mod tests {
     #[test]
     fn overlapping_broad_match_keeps_specific_finding_type() {
         let config = SecretsDetectionConfig {
-            enabled: crate::patterns::PATTERNS.keys().map(|&name| (name.to_owned(), true)).collect(),
+            enabled: crate::patterns::PATTERNS
+                .keys()
+                .map(|&name| (name.to_owned(), true))
+                .collect(),
             redact: true,
             redaction_text: "[TESTING-REDACTED]".to_owned(),
             ..Default::default()
@@ -317,8 +420,11 @@ mod tests {
 
     #[test]
     fn json_scan_handles_nested_structures() {
-        let redact_config =
-            SecretsDetectionConfig { redact: true, redaction_text: "[REDACTED]".to_owned(), ..Default::default() };
+        let redact_config = SecretsDetectionConfig {
+            redact: true,
+            redaction_text: "[REDACTED]".to_owned(),
+            ..Default::default()
+        };
         let value = json!({
             "users": [
                 {
@@ -351,8 +457,15 @@ mod tests {
             })
         );
         assert_eq!(report.findings.len(), 2);
-        let finding_types: HashSet<_> = report.findings.iter().map(|finding| finding.pii_type.as_str()).collect();
-        assert_eq!(finding_types, HashSet::from(["aws_access_key_id", "slack_token"]));
+        let finding_types: HashSet<_> = report
+            .findings
+            .iter()
+            .map(|finding| finding.pii_type.as_str())
+            .collect();
+        assert_eq!(
+            finding_types,
+            HashSet::from(["aws_access_key_id", "slack_token"])
+        );
     }
 
     #[test]
@@ -371,9 +484,18 @@ mod tests {
         let report = scan_json_value(&payload, &config);
 
         assert_eq!(report.count, 1);
-        assert_eq!(report.redacted["layer1"]["public"], json!("AWS_ACCESS_KEY_ID=[REDACTED]"));
-        assert_eq!(report.redacted["layer1"]["layer2"]["layer3"], json!("AWS_ACCESS_KEY_ID=AKIAFAKE12345EXAMPLE"));
-        assert_eq!(report.redacted["layer10"], json!("AWS_ACCESS_KEY_ID=AKIAFAKE12345EXAMPLE"));
+        assert_eq!(
+            report.redacted["layer1"]["public"],
+            json!("AWS_ACCESS_KEY_ID=[REDACTED]")
+        );
+        assert_eq!(
+            report.redacted["layer1"]["layer2"]["layer3"],
+            json!("AWS_ACCESS_KEY_ID=AKIAFAKE12345EXAMPLE")
+        );
+        assert_eq!(
+            report.redacted["layer10"],
+            json!("AWS_ACCESS_KEY_ID=AKIAFAKE12345EXAMPLE")
+        );
     }
 
     #[test]
@@ -399,13 +521,22 @@ mod tests {
         let report = scan_json_value(&payload, &config);
 
         assert_eq!(report.count, 2);
-        assert_eq!(report.redacted["users"][0]["credentials"]["token"], json!("AWS_ACCESS_KEY_ID=[REDACTED]"));
+        assert_eq!(
+            report.redacted["users"][0]["credentials"]["token"],
+            json!("AWS_ACCESS_KEY_ID=[REDACTED]")
+        );
         assert_eq!(
             report.redacted["users"][0]["credentials"]["other"],
             json!("AWS_ACCESS_KEY_ID=AKIAFAKE12345EXAMPLE")
         );
-        assert_eq!(report.redacted["users"][1]["credentials"]["token"], json!("AWS_ACCESS_KEY_ID=[REDACTED]"));
-        assert_eq!(report.redacted["outside"], json!("AWS_ACCESS_KEY_ID=AKIAFAKE12345EXAMPLE"));
+        assert_eq!(
+            report.redacted["users"][1]["credentials"]["token"],
+            json!("AWS_ACCESS_KEY_ID=[REDACTED]")
+        );
+        assert_eq!(
+            report.redacted["outside"],
+            json!("AWS_ACCESS_KEY_ID=AKIAFAKE12345EXAMPLE")
+        );
     }
 
     #[test]
@@ -415,12 +546,19 @@ mod tests {
             ..Default::default()
         };
         let (findings, _) = detect_and_redact("X-API-Key: test12345678901234567890", &config);
-        assert!(findings.iter().any(|finding| finding.pii_type == "generic_api_key_assignment"));
+        assert!(
+            findings
+                .iter()
+                .any(|finding| finding.pii_type == "generic_api_key_assignment")
+        );
     }
 
     #[test]
     fn broad_patterns_are_opt_in() {
-        let config = SecretsDetectionConfig { redact: true, ..Default::default() };
+        let config = SecretsDetectionConfig {
+            redact: true,
+            ..Default::default()
+        };
         let text = ["access", "_token = ", "'abcdefghijklmnopqrstuvwx'"].concat();
         let (findings, redacted) = detect_and_redact(&text, &config);
         assert_eq!(findings, Vec::new());
@@ -525,12 +663,22 @@ mod tests {
         for begin_kind in kinds {
             for end_kind in kinds.into_iter().filter(|kind| *kind != begin_kind) {
                 // No matching END marker: everything after BEGIN is hidden, including the foreign END marker.
-                let text =
-                    format!("before\n{}\nFAKE_BODY_1\n{}\nFAKE_BODY_2", pem_begin(begin_kind), pem_end(end_kind));
+                let text = format!(
+                    "before\n{}\nFAKE_BODY_1\n{}\nFAKE_BODY_2",
+                    pem_begin(begin_kind),
+                    pem_end(end_kind)
+                );
                 let (findings, redacted) = detect_and_redact(&text, &config);
 
-                assert_eq!(findings.len(), 1, "{begin_kind:?}/{end_kind:?}: {findings:?}");
-                assert_eq!(redacted, "before\n[REDACTED]", "{begin_kind:?}/{end_kind:?}");
+                assert_eq!(
+                    findings.len(),
+                    1,
+                    "{begin_kind:?}/{end_kind:?}: {findings:?}"
+                );
+                assert_eq!(
+                    redacted, "before\n[REDACTED]",
+                    "{begin_kind:?}/{end_kind:?}"
+                );
 
                 // A matching END marker later in the text still closes the block, and only there.
                 let text = format!(
@@ -541,18 +689,35 @@ mod tests {
                 );
                 let (findings, redacted) = detect_and_redact(&text, &config);
 
-                assert_eq!(findings.len(), 1, "{begin_kind:?}/{end_kind:?}: {findings:?}");
-                assert_eq!(redacted, "before\n[REDACTED]\nafter", "{begin_kind:?}/{end_kind:?}");
+                assert_eq!(
+                    findings.len(),
+                    1,
+                    "{begin_kind:?}/{end_kind:?}: {findings:?}"
+                );
+                assert_eq!(
+                    redacted, "before\n[REDACTED]\nafter",
+                    "{begin_kind:?}/{end_kind:?}"
+                );
             }
         }
     }
 
-    fn config_with_field_filters(allowlist: &[&str], denylist: &[&str], redact: bool) -> SecretsDetectionConfig {
+    fn config_with_field_filters(
+        allowlist: &[&str],
+        denylist: &[&str],
+        redact: bool,
+    ) -> SecretsDetectionConfig {
         SecretsDetectionConfig {
             redact,
             redaction_text: "[REDACTED]".to_owned(),
-            field_allowlist: allowlist.iter().map(|path| FieldPath::parse(path, "field_allowlist").unwrap()).collect(),
-            field_denylist: denylist.iter().map(|path| FieldPath::parse(path, "field_denylist").unwrap()).collect(),
+            field_allowlist: allowlist
+                .iter()
+                .map(|path| FieldPath::parse(path, "field_allowlist").unwrap())
+                .collect(),
+            field_denylist: denylist
+                .iter()
+                .map(|path| FieldPath::parse(path, "field_denylist").unwrap())
+                .collect(),
             ..Default::default()
         }
     }

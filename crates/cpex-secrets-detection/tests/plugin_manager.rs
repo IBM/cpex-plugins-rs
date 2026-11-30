@@ -6,15 +6,19 @@ use std::{collections::HashMap, sync::Arc};
 use cpex::{
     PolicyEngine,
     praxis_policy::prelude::*,
-    praxis_policy_core::{config::PolicyConfig, executor::PipelineResult, extensions::RequestExtension},
+    praxis_policy_core::{
+        config::PolicyConfig, executor::PipelineResult, extensions::RequestExtension,
+    },
 };
 use cpex_secrets_detection::{KIND, SecretsDetectionFactory};
 use serde_json::{Value, json};
 
 #[tokio::test]
 async fn prompt_pre_fetch_blocks_without_redaction() {
-    let payload =
-        prompt_request_payload(HashMap::from([("token".to_owned(), json!("AWS_ACCESS_KEY_ID=AKIAFAKE12345EXAMPLE"))]));
+    let payload = prompt_request_payload(HashMap::from([(
+        "token".to_owned(),
+        json!("AWS_ACCESS_KEY_ID=AKIAFAKE12345EXAMPLE"),
+    )]));
 
     let hook = "cmf.prompt_pre_invoke";
     let mode = "sequential";
@@ -100,14 +104,23 @@ async fn prompt_pre_fetch_clean_payload_allows_without_modification() {
     assert!(result.continue_processing);
     assert!(!result.payload_modified);
     assert!(result.violation.is_none());
-    assert_eq!(prompt_argument(pipeline_payload(&result), "message"), &json!("hello"));
+    assert_eq!(
+        prompt_argument(pipeline_payload(&result), "message"),
+        &json!("hello")
+    );
 }
 
 #[tokio::test]
 async fn prompt_pre_fetch_field_filters_apply_to_arguments() {
     let payload = prompt_request_payload(HashMap::from([
-        ("allowed".to_owned(), json!("AWS_ACCESS_KEY_ID=AKIAFAKE12345EXAMPLE")),
-        ("ignored".to_owned(), json!("AWS_ACCESS_KEY_ID=AKIAFAKE12345EXAMPLE")),
+        (
+            "allowed".to_owned(),
+            json!("AWS_ACCESS_KEY_ID=AKIAFAKE12345EXAMPLE"),
+        ),
+        (
+            "ignored".to_owned(),
+            json!("AWS_ACCESS_KEY_ID=AKIAFAKE12345EXAMPLE"),
+        ),
     ]));
 
     let hook = "cmf.prompt_pre_invoke";
@@ -153,14 +166,22 @@ async fn prompt_pre_fetch_field_filters_apply_to_arguments() {
 
     assert!(result.continue_processing);
     let payload = pipeline_payload(&result);
-    assert_eq!(prompt_argument(payload, "allowed"), &json!("AWS_ACCESS_KEY_ID=[REDACTED]"));
-    assert_eq!(prompt_argument(payload, "ignored"), &json!("AWS_ACCESS_KEY_ID=AKIAFAKE12345EXAMPLE"));
+    assert_eq!(
+        prompt_argument(payload, "allowed"),
+        &json!("AWS_ACCESS_KEY_ID=[REDACTED]")
+    );
+    assert_eq!(
+        prompt_argument(payload, "ignored"),
+        &json!("AWS_ACCESS_KEY_ID=AKIAFAKE12345EXAMPLE")
+    );
 }
 
 #[tokio::test]
 async fn tool_pre_invoke_redacts_without_blocking() {
-    let payload =
-        tool_call_payload(HashMap::from([("token".to_owned(), json!("AWS_ACCESS_KEY_ID=AKIAFAKE12345EXAMPLE"))]));
+    let payload = tool_call_payload(HashMap::from([(
+        "token".to_owned(),
+        json!("AWS_ACCESS_KEY_ID=AKIAFAKE12345EXAMPLE"),
+    )]));
 
     let hook = "cmf.tool_pre_invoke";
     let mode = "sequential";
@@ -202,13 +223,18 @@ async fn tool_pre_invoke_redacts_without_blocking() {
     assert!(result.continue_processing);
     assert!(result.payload_modified);
     assert!(result.violation.is_none());
-    assert_eq!(tool_call_argument(pipeline_payload(&result), "token"), &json!("AWS_ACCESS_KEY_ID=[REDACTED]"));
+    assert_eq!(
+        tool_call_argument(pipeline_payload(&result), "token"),
+        &json!("AWS_ACCESS_KEY_ID=[REDACTED]")
+    );
 }
 
 #[tokio::test]
 async fn tool_pre_invoke_blocks_without_redaction() {
-    let payload =
-        tool_call_payload(HashMap::from([("token".to_owned(), json!("AWS_ACCESS_KEY_ID=AKIAFAKE12345EXAMPLE"))]));
+    let payload = tool_call_payload(HashMap::from([(
+        "token".to_owned(),
+        json!("AWS_ACCESS_KEY_ID=AKIAFAKE12345EXAMPLE"),
+    )]));
 
     let hook = "cmf.tool_pre_invoke";
     let mode = "sequential";
@@ -294,7 +320,10 @@ async fn tool_pre_invoke_clean_payload_allows_without_modification() {
     assert!(result.continue_processing);
     assert!(!result.payload_modified);
     assert!(result.violation.is_none());
-    assert_eq!(tool_call_argument(pipeline_payload(&result), "message"), &json!("hello"));
+    assert_eq!(
+        tool_call_argument(pipeline_payload(&result), "message"),
+        &json!("hello")
+    );
 }
 
 #[tokio::test]
@@ -307,7 +336,10 @@ async fn tool_pre_invoke_nested_filters_match_crate_smoke() {
                 "skip": "AWS_ACCESS_KEY_ID=AKIASKIP12345EXAMPLE"
             }),
         ),
-        ("ignored".to_owned(), json!("AWS_ACCESS_KEY_ID=AKIAIGNR12345EXAMPLE")),
+        (
+            "ignored".to_owned(),
+            json!("AWS_ACCESS_KEY_ID=AKIAIGNR12345EXAMPLE"),
+        ),
     ]));
     let original = payload.clone();
 
@@ -358,10 +390,22 @@ async fn tool_pre_invoke_nested_filters_match_crate_smoke() {
     assert!(result.violation.is_none());
 
     let modified = pipeline_payload(&result);
-    assert_eq!(tool_call_argument(modified, "accounts")["keep"], json!("AWS_ACCESS_KEY_ID=[REDACTED]"));
-    assert_eq!(tool_call_argument(modified, "accounts")["skip"], json!("AWS_ACCESS_KEY_ID=AKIASKIP12345EXAMPLE"));
-    assert_eq!(tool_call_argument(modified, "ignored"), &json!("AWS_ACCESS_KEY_ID=AKIAIGNR12345EXAMPLE"));
-    assert_eq!(tool_call_argument(&original, "accounts")["keep"], json!("AWS_ACCESS_KEY_ID=AKIATEST12345EXAMPLE"));
+    assert_eq!(
+        tool_call_argument(modified, "accounts")["keep"],
+        json!("AWS_ACCESS_KEY_ID=[REDACTED]")
+    );
+    assert_eq!(
+        tool_call_argument(modified, "accounts")["skip"],
+        json!("AWS_ACCESS_KEY_ID=AKIASKIP12345EXAMPLE")
+    );
+    assert_eq!(
+        tool_call_argument(modified, "ignored"),
+        &json!("AWS_ACCESS_KEY_ID=AKIAIGNR12345EXAMPLE")
+    );
+    assert_eq!(
+        tool_call_argument(&original, "accounts")["keep"],
+        json!("AWS_ACCESS_KEY_ID=AKIATEST12345EXAMPLE")
+    );
 }
 
 #[tokio::test]
@@ -463,7 +507,10 @@ async fn tool_post_invoke_field_filters_apply_to_result_content() {
     assert!(result.continue_processing);
     let content = tool_result_content(pipeline_payload(&result));
     assert_eq!(content["allowed"], json!("AWS_ACCESS_KEY_ID=[REDACTED]"));
-    assert_eq!(content["ignored"], json!("AWS_ACCESS_KEY_ID=AKIAFAKE12345EXAMPLE"));
+    assert_eq!(
+        content["ignored"],
+        json!("AWS_ACCESS_KEY_ID=AKIAFAKE12345EXAMPLE")
+    );
 }
 
 #[tokio::test]
@@ -507,7 +554,10 @@ async fn tool_post_invoke_clean_result_allows_without_modification() {
 
     assert!(result.continue_processing);
     assert!(result.violation.is_none());
-    assert_eq!(tool_result_content(pipeline_payload(&result))["message"], json!("hello"));
+    assert_eq!(
+        tool_result_content(pipeline_payload(&result))["message"],
+        json!("hello")
+    );
 }
 
 #[tokio::test]
@@ -609,17 +659,24 @@ async fn invoke_manager(
     let manager = Arc::new(PolicyEngine::default());
     manager.register_factory(KIND, Box::new(SecretsDetectionFactory));
 
-    manager.load_config(config_block).expect("config should load");
+    manager
+        .load_config(config_block)
+        .expect("config should load");
     manager.initialize().await.expect("initialize");
 
-    let (result, background) = manager.invoke_named::<CmfHook>(hook, payload, extensions, None).await;
+    let (result, background) = manager
+        .invoke_named::<CmfHook>(hook, payload, extensions, None)
+        .await;
     background.wait_for_background_tasks().await;
     result
 }
 
 fn extensions_with_trace(trace_id: &str) -> Extensions {
     Extensions {
-        request: Some(Arc::new(RequestExtension { trace_id: Some(trace_id.to_owned()), ..Default::default() })),
+        request: Some(Arc::new(RequestExtension {
+            trace_id: Some(trace_id.to_owned()),
+            ..Default::default()
+        })),
         ..Default::default()
     }
 }

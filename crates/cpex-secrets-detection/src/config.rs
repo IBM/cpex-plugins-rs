@@ -8,7 +8,12 @@ use serde_json::Value;
 
 use crate::patterns::PATTERNS;
 
-const BROAD_PATTERNS: [&str; 4] = ["generic_api_key_assignment", "jwt_like", "hex_secret_32", "base64_24"];
+const BROAD_PATTERNS: [&str; 4] = [
+    "generic_api_key_assignment",
+    "jwt_like",
+    "hex_secret_32",
+    "base64_24",
+];
 
 #[derive(Debug, Clone)]
 pub struct SecretsDetectionConfig {
@@ -33,7 +38,9 @@ pub struct ConfigError {
 
 impl ConfigError {
     fn new(message: impl Into<String>) -> Self {
-        Self { message: message.into() }
+        Self {
+            message: message.into(),
+        }
     }
 }
 
@@ -60,10 +67,14 @@ struct RawSecretsDetectionConfig {
 impl FieldPath {
     pub fn parse(path: &str, field_name: &str) -> Result<Self, ConfigError> {
         if path.trim().is_empty() {
-            return Err(ConfigError::new(format!("{field_name} entries must not be empty or whitespace-only")));
+            return Err(ConfigError::new(format!(
+                "{field_name} entries must not be empty or whitespace-only"
+            )));
         }
         if path.starts_with('.') || path.ends_with('.') {
-            return Err(ConfigError::new(format!("{field_name} path {path:?} must not start or end with '.'")));
+            return Err(ConfigError::new(format!(
+                "{field_name} path {path:?} must not start or end with '.'"
+            )));
         }
 
         let segments: Vec<String> = path.split('.').map(str::to_owned).collect();
@@ -94,13 +105,19 @@ impl SecretsDetectionConfig {
         let raw = match value {
             Some(Value::Null) | None => RawSecretsDetectionConfig::default(),
             Some(value) => serde_json::from_value::<RawSecretsDetectionConfig>(value.clone())
-                .map_err(|err| ConfigError::new(format!("invalid secrets_detection config: {err}")))?,
+                .map_err(|err| {
+                    ConfigError::new(format!("invalid secrets_detection config: {err}"))
+                })?,
         };
 
         Ok(Self {
-            enabled: raw.enabled.map_or_else(default_enabled_map, merge_enabled_map),
+            enabled: raw
+                .enabled
+                .map_or_else(default_enabled_map, merge_enabled_map),
             redact: raw.redact.unwrap_or(false),
-            redaction_text: raw.redaction_text.unwrap_or_else(|| "***REDACTED***".to_owned()),
+            redaction_text: raw
+                .redaction_text
+                .unwrap_or_else(|| "***REDACTED***".to_owned()),
             block_on_detection: raw.block_on_detection.unwrap_or(true),
             min_findings_to_block: raw.min_findings_to_block.unwrap_or(1),
             field_allowlist: parse_field_paths(raw.field_allowlist.as_ref(), "field_allowlist")?,
@@ -120,7 +137,10 @@ impl SecretsDetectionConfig {
             return false;
         }
         self.field_allowlist.is_empty()
-            || self.field_allowlist.iter().any(|allow_path| allow_path.matches_path_or_descendant(path))
+            || self
+                .field_allowlist
+                .iter()
+                .any(|allow_path| allow_path.matches_path_or_descendant(path))
     }
 
     pub fn should_traverse_field_path(&self, path: &[String]) -> bool {
@@ -131,14 +151,15 @@ impl SecretsDetectionConfig {
             return false;
         }
         self.field_allowlist.is_empty()
-            || self
-                .field_allowlist
-                .iter()
-                .any(|allow_path| allow_path.matches_path_or_descendant(path) || allow_path.can_be_reached_from(path))
+            || self.field_allowlist.iter().any(|allow_path| {
+                allow_path.matches_path_or_descendant(path) || allow_path.can_be_reached_from(path)
+            })
     }
 
     fn path_is_denied(&self, path: &[String]) -> bool {
-        self.field_denylist.iter().any(|deny_path| deny_path.matches_path_or_descendant(path))
+        self.field_denylist
+            .iter()
+            .any(|deny_path| deny_path.matches_path_or_descendant(path))
     }
 }
 
@@ -156,30 +177,44 @@ impl Default for SecretsDetectionConfig {
     }
 }
 
-fn parse_field_paths(value: Option<&Value>, field_name: &str) -> Result<Vec<FieldPath>, ConfigError> {
+fn parse_field_paths(
+    value: Option<&Value>,
+    field_name: &str,
+) -> Result<Vec<FieldPath>, ConfigError> {
     let Some(value) = value else {
         return Ok(Vec::new());
     };
-    let entries = value
-        .as_array()
-        .ok_or_else(|| ConfigError::new(format!("{field_name} must be a list of dotted field path strings")))?;
+    let entries = value.as_array().ok_or_else(|| {
+        ConfigError::new(format!(
+            "{field_name} must be a list of dotted field path strings"
+        ))
+    })?;
     entries
         .iter()
         .map(|entry| {
-            let path = entry
-                .as_str()
-                .ok_or_else(|| ConfigError::new(format!("{field_name} must be a list of dotted field path strings")))?;
+            let path = entry.as_str().ok_or_else(|| {
+                ConfigError::new(format!(
+                    "{field_name} must be a list of dotted field path strings"
+                ))
+            })?;
             FieldPath::parse(path, field_name)
         })
         .collect()
 }
 
 fn path_starts_with(path: &[String], prefix: &[String]) -> bool {
-    path.len() >= prefix.len() && path.iter().zip(prefix.iter()).all(|(left, right)| left == right)
+    path.len() >= prefix.len()
+        && path
+            .iter()
+            .zip(prefix.iter())
+            .all(|(left, right)| left == right)
 }
 
 fn default_enabled_map() -> HashMap<String, bool> {
-    PATTERNS.keys().map(|&name| (name.to_owned(), !BROAD_PATTERNS.contains(&name))).collect()
+    PATTERNS
+        .keys()
+        .map(|&name| (name.to_owned(), !BROAD_PATTERNS.contains(&name)))
+        .collect()
 }
 
 fn merge_enabled_map(overrides: HashMap<String, bool>) -> HashMap<String, bool> {
@@ -229,27 +264,55 @@ mod tests {
         assert!(!config.block_on_detection);
         assert_eq!(config.min_findings_to_block, 3);
         assert_eq!(segments(&config.field_allowlist[0]), vec!["layer1"]);
-        assert_eq!(segments(&config.field_allowlist[1]), vec!["accounts", "credentials"]);
-        assert_eq!(segments(&config.field_denylist[0]), vec!["layer1", "layer2", "layer3"]);
-        assert_eq!(segments(&config.field_denylist[1]), vec!["accounts", "credentials", "test_token"]);
+        assert_eq!(
+            segments(&config.field_allowlist[1]),
+            vec!["accounts", "credentials"]
+        );
+        assert_eq!(
+            segments(&config.field_denylist[0]),
+            vec!["layer1", "layer2", "layer3"]
+        );
+        assert_eq!(
+            segments(&config.field_denylist[1]),
+            vec!["accounts", "credentials", "test_token"]
+        );
     }
 
     #[test]
     fn from_value_rejects_invalid_field_paths() {
         for (field_name, path, expected) in [
-            ("field_allowlist", "", "must not be empty or whitespace-only"),
-            ("field_allowlist", "   ", "must not be empty or whitespace-only"),
+            (
+                "field_allowlist",
+                "",
+                "must not be empty or whitespace-only",
+            ),
+            (
+                "field_allowlist",
+                "   ",
+                "must not be empty or whitespace-only",
+            ),
             ("field_denylist", ".token", "must not start or end with '.'"),
             ("field_denylist", "token.", "must not start or end with '.'"),
-            ("field_allowlist", "layer1..layer3", "must not contain empty or whitespace-only segments"),
-            ("field_denylist", "layer1. .layer3", "must not contain empty or whitespace-only segments"),
+            (
+                "field_allowlist",
+                "layer1..layer3",
+                "must not contain empty or whitespace-only segments",
+            ),
+            (
+                "field_denylist",
+                "layer1. .layer3",
+                "must not contain empty or whitespace-only segments",
+            ),
         ] {
             let value = json!({ field_name: [path] });
 
             let err = SecretsDetectionConfig::from_value(Some(&value))
                 .expect_err("invalid field path should fail config parsing");
 
-            assert!(err.to_string().contains(expected), "{field_name}={path:?}: {err}");
+            assert!(
+                err.to_string().contains(expected),
+                "{field_name}={path:?}: {err}"
+            );
         }
     }
 
@@ -257,10 +320,14 @@ mod tests {
     fn from_value_rejects_non_string_field_path_entries() {
         let value = json!({ "field_allowlist": [1] });
 
-        let err =
-            SecretsDetectionConfig::from_value(Some(&value)).expect_err("non-string path should fail config parsing");
+        let err = SecretsDetectionConfig::from_value(Some(&value))
+            .expect_err("non-string path should fail config parsing");
 
-        assert!(err.to_string().contains("field_allowlist must be a list of dotted field path strings"), "{err}");
+        assert!(
+            err.to_string()
+                .contains("field_allowlist must be a list of dotted field path strings"),
+            "{err}"
+        );
     }
 
     #[test]
@@ -300,7 +367,12 @@ mod tests {
         assert!(!config.should_scan_field_path(&path(&["accounts"]), false));
         assert!(!config.should_scan_field_path(&path(&["accounts", "credentials"]), false));
         assert!(config.should_scan_field_path(&path(&["accounts", "credentials", "token"]), false));
-        assert!(config.should_scan_field_path(&path(&["accounts", "credentials", "token", "value"]), false));
+        assert!(
+            config.should_scan_field_path(
+                &path(&["accounts", "credentials", "token", "value"]),
+                false
+            )
+        );
         assert!(!config.should_traverse_field_path(&path(&["profile"])));
     }
 
@@ -313,8 +385,12 @@ mod tests {
         assert!(config.should_scan_field_path(&path(&["layer1", "layer2", "safe"]), false));
         assert!(!config.should_scan_field_path(&path(&["layer1", "layer2", "layer3"]), false));
         assert!(!config.should_traverse_field_path(&path(&["layer1", "layer2", "layer3"])));
-        assert!(!config.should_scan_field_path(&path(&["layer1", "layer2", "layer3", "token"]), false));
-        assert!(!config.should_traverse_field_path(&path(&["layer1", "layer2", "layer3", "token"])));
+        assert!(
+            !config.should_scan_field_path(&path(&["layer1", "layer2", "layer3", "token"]), false)
+        );
+        assert!(
+            !config.should_traverse_field_path(&path(&["layer1", "layer2", "layer3", "token"]))
+        );
     }
 
     #[test]
@@ -337,8 +413,14 @@ mod tests {
 
     fn config_with_field_paths(allow: &[&str], deny: &[&str]) -> SecretsDetectionConfig {
         SecretsDetectionConfig {
-            field_allowlist: allow.iter().map(|path| FieldPath::parse(path, "field_allowlist").unwrap()).collect(),
-            field_denylist: deny.iter().map(|path| FieldPath::parse(path, "field_denylist").unwrap()).collect(),
+            field_allowlist: allow
+                .iter()
+                .map(|path| FieldPath::parse(path, "field_allowlist").unwrap())
+                .collect(),
+            field_denylist: deny
+                .iter()
+                .map(|path| FieldPath::parse(path, "field_denylist").unwrap())
+                .collect(),
             ..Default::default()
         }
     }
