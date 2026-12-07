@@ -16,6 +16,8 @@ use sql::{Decision, SqlSanitizer, SqlSanitizerConfig};
 #[cfg(test)]
 mod tests;
 
+pub const KIND: &str = "validator/sql-sanitize";
+
 pub struct SqlSanitizerPlugin {
     config: PluginConfig,
     evaluator: Result<SqlSanitizer, String>,
@@ -25,7 +27,7 @@ impl SqlSanitizerPlugin {
     pub fn default_config(name: impl Into<String>) -> PluginConfig {
         PluginConfig {
             name: name.into(),
-            kind: "builtin".into(),
+            kind: KIND.into(),
             hooks: vec!["cmf.tool_pre_invoke".into()],
             mode: PluginMode::Sequential,
             priority: 10,
