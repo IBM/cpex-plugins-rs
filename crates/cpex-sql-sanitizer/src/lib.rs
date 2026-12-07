@@ -1,7 +1,8 @@
-use cpex::prelude::{
-    CmfHook, ContentPart, Extensions, HookHandler, MessagePayload, Plugin, PluginConfig,
-    PluginContext, PluginMode, PluginResult, PluginViolation,
-};
+use std::sync::Arc;
+
+use cpex::{praxis_policy::prelude::PluginContext, prelude::{
+    AnyHookHandler, CmfHook, ContentPart, Extensions, HookHandler, MessagePayload, Plugin, PluginConfig, PluginError, PluginFactory, PluginInstance, PluginMode, PluginResult, PluginViolation, TypedHandlerAdapter
+}};
 
 mod sql;
 
@@ -95,4 +96,29 @@ impl HookHandler<CmfHook> for SqlSanitizerPlugin {
             PluginResult::allow()
         }
     }
+}
+
+impl PluginFactory for SqlSanitizerPlugin {
+    fn create(&self, config: &PluginConfig) -> Result<PluginInstance, Box<PluginError>> {
+        let core = Arc::new(SqlSanitizerPlugin::new(config.clone()));
+        let handlers = config
+            .hooks
+            .iter()
+            .filter_map(|hook| handler_for_hook(hook, Arc::clone(&core)))
+            .collect();
+
+        Ok(PluginInstance {
+            plugin: core,
+            handlers,
+        })
+    }
+}
+
+fn handler_for_hook(
+    hook: &str,
+    core: Arc<SqlSanitizerPlugin>,
+) -> Option<(&'static str, Arc<dyn AnyHookHandler>)> {
+    let hook_name: &'static str = Box::leak(hook.to_owned().into_boxed_str());
+    let adapter: Arc<dyn AnyHookHandler> = Arc::new(TypedHandlerAdapter::<CmfHook, _>::new(core));
+    Some((hook_name, adapter))
 }
