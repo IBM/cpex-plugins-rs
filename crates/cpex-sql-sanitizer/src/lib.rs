@@ -1,8 +1,13 @@
 use std::sync::Arc;
 
-use cpex::{praxis_policy::prelude::PluginContext, prelude::{
-    AnyHookHandler, CmfHook, ContentPart, Extensions, HookHandler, MessagePayload, Plugin, PluginConfig, PluginError, PluginFactory, PluginInstance, PluginMode, PluginResult, PluginViolation, TypedHandlerAdapter
-}};
+use cpex::{
+    praxis_policy::prelude::PluginContext,
+    prelude::{
+        AnyHookHandler, CmfHook, ContentPart, Extensions, HookHandler, MessagePayload, Plugin,
+        PluginConfig, PluginError, PluginFactory, PluginInstance, PluginMode, PluginResult,
+        PluginViolation, TypedHandlerAdapter,
+    },
+};
 
 mod sql;
 
