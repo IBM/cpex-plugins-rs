@@ -1,0 +1,19 @@
+[package]
+name = "cpex-rate-limiter"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+cpex.workspace = true
+fred = { version = "10", features = ["i-hashes", "i-keys", "i-scripts", "i-client", "enable-rustls"] }
+sha2 = "0.10"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+async-trait = "0.1.92"
+tokio = { version = "1.54.1", features = ["sync", "time"] }
+
+[dev-dependencies]
+futures.workspace = true
+tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread", "test-util"] }

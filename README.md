@@ -10,6 +10,8 @@ Rust CPEX plugins.
   content parts with `[cpex]`.
 - `cpex-tool-namespace`: CPEX 0.2 CMF transform plugin. It fills missing
   tool-call namespaces with `cpex` while preserving existing namespaces.
+- `cpex-rate-limiter`: CPEX pre-tool rate limiter with shared in-memory or
+  Redis counters for per-tenant, per-user, and per-tool quotas.
 
 ## Development
 
